@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Minecraft: Навчальна Пригода</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        :root {
+            --mc-dirt: #8b5a2b;
+            --mc-grass: #4caf50;
+            --mc-stone: #7d7d7d;
+            --mc-stone-light: #9e9e9e;
+            --mc-stone-dark: #5c5c5c;
+            --mc-text: #ffffff;
+            --mc-text-shadow: 2px 2px 0 #3f3f3f;
+            --mc-bg: #1e1e1e;
+            --mc-panel: rgba(0, 0, 0, 0.7);
+            
+            --rarity-common: #ffffff;
+            --rarity-rare: #55ffff;
+            --rarity-epic: #ff55ff;
+            --rarity-legendary: #ffaa00;
+
+            --ui-border-out: inset -4px -4px 0px rgba(0,0,0,0.5), inset 4px 4px 0px rgba(255,255,255,0.5);
+            --ui-border-in: inset 4px 4px 0px rgba(0,0,0,0.5), inset -4px -4px 0px rgba(255,255,255,0.5);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+
+        body {
+            font-family: 'Press Start 2P', monospace; /* Pixel font fallback */
+            background-color: var(--mc-bg);
+            color: var(--mc-text);
+            text-shadow: var(--mc-text-shadow);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh; /* Fix for mobile browser navigation bars */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Утиліти екранів */
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 800px;
+            background: url('https://i.ibb.co/sdFNv0Zq/020202.jpg') center/cover;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: none;
+            flex-direction: column;
+            background-color: var(--mc-panel);
+            z-index: 10;
+            padding: env(safe-area-inset-top) 10px env(safe-area-inset-bottom) 10px;
+        }
+
+        .screen.active { display: flex; }
+
+        /* Загальні UI елементи */
+        h1, h2, h3 { text-align: center; margin: 20px 0; line-height: 1.5; font-size: 1.5em;}
+        
+        .mc-btn {
+            background-color: var(--mc-stone-light);
+            border: 2px solid #000;
+            color: var(--mc-text);
+            padding: 15px;
+            font-family: inherit;
+            font-size: 14px;
+            text-shadow: var(--mc-text-shadow);
+            box-shadow: var(--ui-border-out);
+            cursor: pointer;
+            margin: 5px;
+            text-align: center;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            transition: transform 0.1s;
+        }
+        .mc-btn:active { box-shadow: var(--ui-border-in); transform: scale(0.98); }
+        .mc-btn.green { background-color: var(--mc-grass); }
+        .mc-btn.red { background-color: #f44336; }
+        .mc-btn:disabled { filter: grayscale(1); opacity: 0.5; pointer-events: none; }
+
+        .mc-panel {
+            background-color: var(--mc-stone);
+            border: 2px solid #000;
+            box-shadow: var(--ui-border-out);
+            padding: 15px;
+            margin: 10px;
+            border-radius: 4px;
+        }
+
+        .top-bar {
+            position: absolute; top: 0; left: 0; right: 0;
+            padding: 10px; padding-top: max(10px, env(safe-area-inset-top));
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(0,0,0,0.6); z-index: 20;
+            border-bottom: 4px solid var(--mc-stone-dark);
+        }
+
+        .avatar-panel { display: flex; align-items: center; gap: 10px; }
+        .avatar-img-container { position: relative; width: 50px; height: 50px; background: rgba(255,255,255,0.2); border: 2px solid #fff; border-radius: 8px;}
+        .avatar-img { width: 100%; height: 100%; object-fit: contain; }
+        .equipped-icon { position: absolute; bottom: -5px; right: -5px; font-size: 20px; text-shadow: none; }
+        
+        .stats-col { display: flex; flex-direction: column; font-size: 10px; gap: 4px;}
+        .stats-col span { display: flex; align-items: center; gap: 5px;}
+        .coin-icon { color: gold; }
+
+        .level-bar { width: 100%; height: 8px; background: #000; border: 1px solid #fff; margin-top: 5px; position: relative;}
+        .level-fill { height: 100%; background: var(--mc-grass); width: 0%; transition: width 0.3s; }
+
+        .nav-buttons { display: flex; gap: 5px; }
+        .nav-btn { padding: 10px; font-size: 16px; background: var(--mc-stone-light); box-shadow: var(--ui-border-out); border: 2px solid #000; color: white;}
+
+        /* Екран Завантаження */
+        #screen-loading { justify-content: center; align-items: center; background: var(--mc-dirt); }
+        .progress-container { width: 80%; height: 20px; border: 4px solid #000; background: #333; margin-top: 20px;}
+        #load-bar { width: 0%; height: 100%; background: var(--mc-grass); }
+
+        /* Меню & Вибір персонажа */
+        .char-grid { display: flex; justify-content: center; gap: 20px; margin: 20px 0; }
+        .char-card {
+            background: var(--mc-stone); box-shadow: var(--ui-border-out); padding: 10px;
+            border: 4px solid transparent; cursor: pointer; text-align: center;
+        }
+        .char-card.selected { border-color: var(--mc-grass); background: var(--mc-stone-light); }
+        .char-card img { width: 100px; height: 100px; object-fit: contain; }
+
+        /* Мапа та Джойстик */
+        #map-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1;}
+        
+        #dpad {
+            position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+            display: grid; grid-template-columns: 60px 60px 60px; grid-template-rows: 60px 60px 60px;
+            gap: 5px; z-index: 20; padding-bottom: env(safe-area-inset-bottom);
+        }
+        .dpad-btn {
+            background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.5);
+            border-radius: 10px; display: flex; justify-content: center; align-items: center;
+            font-size: 24px; color: white; -webkit-tap-highlight-color: transparent;
+        }
+        .dpad-btn:active { background: rgba(255,255,255,0.5); }
+        #btn-up { grid-column: 2; grid-row: 1; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 3; }
+
+        #interact-btn {
+            position: absolute; bottom: 260px; left: 50%; transform: translateX(-50%);
+            z-index: 20; display: none; padding: 15px 30px; font-size: 18px; animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse { 0% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.05); } 100% { transform: translateX(-50%) scale(1); } }
+
+        /* Міні-ігри */
+        .minigame-container { flex: 1; display: flex; flex-direction: column; align-items: center; padding-top: 80px; overflow-y: auto;}
+        .question-box { font-size: 24px; text-align: center; margin: 20px; padding: 20px; background: rgba(0,0,0,0.5); border-radius: 10px; min-height: 100px; display: flex; align-items: center; justify-content: center;}
+        
+        /* Цифрова клавіатура */
+        .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 300px; width: 100%; }
+        .numpad .mc-btn { font-size: 24px; padding: 20px 0; }
+        .answer-input { font-size: 32px; text-align: center; background: #000; color: #fff; border: 4px solid var(--mc-stone); padding: 10px; margin-bottom: 20px; width: 200px; letter-spacing: 5px; height: 60px;}
+
+        /* Варіанти відповідей (Слова) */
+        .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 100%; max-width: 400px; margin-top: 20px;}
+        .choice-btn { font-size: 16px; padding: 20px 10px; min-height: 80px; word-break: break-word;}
+        .choice-btn .emoji-big { font-size: 30px; display: block; margin-bottom: 5px;}
+
+        /* Таймер */
+        .timer-bar { width: 100%; max-width: 400px; height: 15px; background: #333; border: 2px solid #fff; margin-top: 10px; display: none;}
+        .timer-fill { height: 100%; background: #00ff00; width: 100%; }
+
+        /* Списки (Магазин, Рюкзак) */
+        .scroll-list { flex: 1; overflow-y: auto; width: 100%; padding: 10px; margin-top: 60px; margin-bottom: 10px;}
+        .grid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+        
+        .item-card { background: var(--mc-stone); border: 2px solid #000; padding: 10px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 5px;}
+        .item-icon { font-size: 40px; margin: 10px 0; text-shadow: none; }
+        .item-name { font-size: 10px; min-height: 24px; }
+        .item-price { color: gold; font-size: 12px; }
+        .item-rarity { font-size: 8px; margin-bottom: 5px; }
+        
+        .r-common { color: var(--rarity-common); }
+        .r-rare { color: var(--rarity-rare); }
+        .r-epic { color: var(--rarity-epic); }
+        .r-legendary { color: var(--rarity-legendary); }
+
+        /* Налаштування та інше */
+        .settings-row { display: flex; justify-content: space-between; align-items: center; background: var(--mc-stone); padding: 15px; margin-bottom: 10px; border: 2px solid #000;}
+        
+        /* Ефекти */
+        #particles-container { position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none; z-index: 100; overflow: hidden;}
+        .particle { position: absolute; font-size: 20px; animation: floatUp 1s ease-out forwards; text-shadow: none;}
+        @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-50px) scale(1.5); opacity: 0; } }
+        
+        .screen-flash { position: absolute; top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:99; opacity: 0; transition: opacity 0.2s;}
+        
+        /* Бульбашки діалогів */
+        .speech-bubble {
+            position: absolute; background: white; color: black; padding: 5px 10px; border-radius: 10px;
+            font-size: 10px; text-shadow: none; font-family: sans-serif; font-weight: bold;
+            pointer-events: none; z-index: 5; opacity: 0; transition: opacity 0.3s;
+            border: 2px solid black; transform: translate(-50%, -100%);
+        }
+        .speech-bubble::after {
+            content: ''; position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
+            border-width: 6px 6px 0; border-style: solid; border-color: white transparent transparent transparent;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- UI Поверх мапи -->
+    <div id="top-ui" class="top-bar" style="display: none;">
+        <div class="avatar-panel" onclick="UI.showScreen('screen-stats')">
+            <div class="avatar-img-container">
+                <img id="ui-avatar" src="" class="avatar-img">
+                <div id="ui-equipped" class="equipped-icon"></div>
+            </div>
+            <div class="stats-col">
+                <span style="font-size: 12px; color: gold;">Рівень <span id="ui-level">1</span></span>
+                <span><span class="coin-icon">💰</span> <span id="ui-coins">0</span></span>
+                <div class="level-bar"><div id="ui-xp-fill" class="level-fill"></div></div>
+            </div>
+        </div>
+        <div class="nav-buttons">
+            <button class="nav-btn" onclick="UI.showScreen('screen-shop')">🛒</button>
+            <button class="nav-btn" onclick="UI.showScreen('screen-backpack')">🎒</button>
+            <button class="nav-btn" onclick="UI.showScreen('screen-menu')">⚙️</button>
+        </div>
+    </div>
+
+    <!-- Екран Завантаження -->
+    <div id="screen-loading" class="screen active">
+        <h1 style="color: var(--mc-grass);">MINECRAFT</h1>
+        <h2>НАВЧАЛЬНА ПРИГОДА</h2>
+        <p style="margin-top: 20px;">Завантаження ресурсів...</p>
+        <div class="progress-container"><div id="load-bar"></div></div>
+    </div>
+
+    <!-- Головне Меню / Вибір персонажа -->
+    <div id="screen-menu" class="screen">
+        <h1 style="color: var(--mc-grass); margin-top: 40px;">ГОЛОВНЕ МЕНЮ</h1>
+        <div class="mc-panel" style="margin: auto; max-width: 400px; width: 90%;">
+            <button class="mc-btn green" onclick="Game.startGame()" style="width: 100%; font-size: 20px; padding: 20px;">ГРАТИ</button>
+            <button class="mc-btn" onclick="UI.showScreen('screen-char-select')" style="width: 100%;">👤 ГЕРОЙ</button>
+            <button class="mc-btn" onclick="UI.showScreen('screen-settings')" style="width: 100%;">⚙️ НАЛАШТУВАННЯ</button>
+        </div>
+    </div>
+
+    <div id="screen-char-select" class="screen">
+        <h2>ОБЕРИ ГЕРОЯ</h2>
+        <div class="char-grid">
+            <div class="char-card" id="char-1" onclick="Game.selectChar(1)">
+                <img src="https://i.ibb.co/TBv7gd47/010203.png" alt="Стів">
+                <p style="margin-top: 10px;">СТІВ</p>
+            </div>
+            <div class="char-card" id="char-2" onclick="Game.selectChar(2)">
+                <img src="https://i.ibb.co/GfCpM8Q6/0202020202.png" alt="Алекс">
+                <p style="margin-top: 10px;">АЛЕКС</p>
+            </div>
+        </div>
+        <div style="margin-top: auto; padding-bottom: 60px;">
+            <button class="mc-btn" onclick="UI.showScreen('screen-menu')" style="width: 100%;">НАЗАД</button>
+        </div>
+    </div>
+
+    <!-- Екран Мапи -->
+    <div id="screen-map" class="screen" style="background: transparent; padding: 0;">
+        <canvas id="map-canvas"></canvas>
+        <div id="dpad">
+            <div class="dpad-btn" id="btn-up">⬆️</div>
+            <div class="dpad-btn" id="btn-left">⬅️</div>
+            <div class="dpad-btn" id="btn-right">➡️</div>
+            <div class="dpad-btn" id="btn-down">⬇️</div>
+        </div>
+        <button id="interact-btn" class="mc-btn green" onclick="Engine.interact()">УВІЙТИ</button>
+    </div>
+
+    <!-- Екран підготовки до гри (Вибір часу) -->
+    <div id="screen-pregame" class="screen">
+        <h2 id="pregame-title" style="margin-top: 60px;">Будинок</h2>
+        <div class="mc-panel" style="margin: auto; max-width: 400px; width: 90%;">
+            <h3 style="font-size: 12px; margin-bottom: 15px;">ОБЕРИ РЕЖИМ ЧАСУ:</h3>
+            <button class="mc-btn" onclick="Minigame.start('none')" style="width: 100%;">Без часу (Тренування)</button>
+            <button class="mc-btn" onclick="Minigame.start(60)" style="width: 100%;">60 Секунд</button>
+            <button class="mc-btn" onclick="Minigame.start(120)" style="width: 100%;">120 Секунд</button>
+            <button class="mc-btn" onclick="Minigame.start('survival')" style="width: 100%;">Виживання (Складний)</button>
+        </div>
+        <div style="margin-top: auto; padding-bottom: 60px;">
+            <button class="mc-btn red" onclick="UI.showScreen('screen-map')" style="width: 100%;">НАЗАД НА КАРТУ</button>
+        </div>
+    </div>
+
+    <!-- Екран Міні-гри -->
+    <div id="screen-minigame" class="screen">
+        <div class="top-bar" style="position: relative; background: transparent; border: none; padding: 0 10px;">
+            <button class="mc-btn red" style="padding: 10px;" onclick="Minigame.quit()">Вийти</button>
+            <div style="text-align: right; font-size: 12px;">
+                Множник: <span id="mg-combo" style="color: gold;">x1</span><br>
+                Рахунок: <span id="mg-score">0</span>
+            </div>
+        </div>
+        <div class="timer-bar" id="mg-timer-box"><div id="mg-timer-fill" class="timer-fill"></div></div>
+
+        <div class="minigame-container">
+            <div id="mg-question" class="question-box">Запитання</div>
+            
+            <!-- Контейнер для вводу чисел (Додавання/Віднімання) -->
+            <div id="mg-numpad-ui" style="display: none; flex-direction: column; align-items: center; width: 100%;">
+                <div id="mg-answer-display" class="answer-input">?</div>
+                <div class="numpad">
+                    <button class="mc-btn" onclick="Minigame.inputNum(1)">1</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(2)">2</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(3)">3</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(4)">4</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(5)">5</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(6)">6</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(7)">7</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(8)">8</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(9)">9</button>
+                    <button class="mc-btn red" onclick="Minigame.inputNum('del')">C</button>
+                    <button class="mc-btn" onclick="Minigame.inputNum(0)">0</button>
+                    <button class="mc-btn green" onclick="Minigame.checkNum()">OK</button>
+                </div>
+            </div>
+
+            <!-- Контейнер для вибору варіантів (Слова) -->
+            <div id="mg-choices-ui" class="choice-grid" style="display: none;">
+                <button class="mc-btn choice-btn" onclick="Minigame.checkChoice(0)" id="btn-choice-0">1</button>
+                <button class="mc-btn choice-btn" onclick="Minigame.checkChoice(1)" id="btn-choice-1">2</button>
+                <button class="mc-btn choice-btn" onclick="Minigame.checkChoice(2)" id="btn-choice-2">3</button>
+                <button class="mc-btn choice-btn" onclick="Minigame.checkChoice(3)" id="btn-choice-3">4</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Екран Результатів -->
+    <div id="screen-results" class="screen">
+        <h2 style="margin-top: 60px; color: gold;">РЕЗУЛЬТАТИ</h2>
+        <div class="mc-panel" style="margin: auto; max-width: 400px; width: 90%; text-align: center;">
+            <p style="margin: 10px 0;">Правильних: <span id="res-correct" style="color: var(--mc-grass);">0</span></p>
+            <p style="margin: 10px 0;">Отримано монет: <span id="res-coins" style="color: gold;">0</span> 💰</p>
+            <p style="margin: 10px 0;">Отримано досвіду: <span id="res-xp" style="color: #55ffff;">0</span> XP</p>
+        </div>
+        <div style="margin-top: auto; padding-bottom: 60px;">
+            <button class="mc-btn green" onclick="UI.showScreen('screen-map')" style="width: 100%;">ПРОДОВЖИТИ</button>
+        </div>
+    </div>
+
+    <!-- Магазин -->
+    <div id="screen-shop" class="screen">
+        <h2 style="margin-top: 10px;">МАГАЗИН</h2>
+        <p style="text-align: center; color: gold; font-size: 12px;">Баланс: <span id="shop-coins">0</span> 💰</p>
+        <div class="scroll-list" style="margin-top: 10px;">
+            <div id="shop-grid" class="grid-list"></div>
+        </div>
+        <div style="padding-bottom: 60px;">
+            <button class="mc-btn" onclick="UI.showScreen('screen-map')" style="width: 100%;">НАЗАД</button>
+        </div>
+    </div>
+
+    <!-- Рюкзак -->
+    <div id="screen-backpack" class="screen">
+        <h2 style="margin-top: 10px;">РЮКЗАК</h2>
+        <p style="text-align: center; font-size: 10px;">Натисни на предмет, щоб екіпірувати</p>
+        <div class="scroll-list" style="margin-top: 10px;">
+            <div id="backpack-grid" class="grid-list"></div>
+        </div>
+        <div style="padding-bottom: 60px;">
+            <button class="mc-btn" onclick="UI.showScreen('screen-map')" style="width: 100%;">НАЗАД</button>
+        </div>
+    </div>
+
+    <!-- Статистика -->
+    <div id="screen-stats" class="screen">
+        <h2 style="margin-top: 40px;">СТАТИСТИКА</h2>
+        <div class="mc-panel" style="margin: 20px auto; max-width: 400px; width: 90%; font-size: 12px; line-height: 2;">
+            <p>Рівень: <span id="stat-lvl" style="color: gold;">1</span></p>
+            <p>Досвід: <span id="stat-xp">0</span> / <span id="stat-nxp">100</span></p>
+            <p>Всього відповідей: <span id="stat-ans">0</span></p>
+            <p>Правильних: <span id="stat-corr" style="color: var(--mc-grass);">0</span></p>
+            <p>Точність: <span id="stat-acc">0%</span></p>
+            <p>Куплено речей: <span id="stat-items">0</span></p>
+        </div>
+        <div style="margin-top: auto; padding-bottom: 60px;">
+            <button class="mc-btn" onclick="UI.goBack()" style="width: 100%;">НАЗАД</button>
+        </div>
+    </div>
+
+    <!-- Налаштування -->
+    <div id="screen-settings" class="screen">
+        <h2 style="margin-top: 40px;">НАЛАШТУВАННЯ</h2>
+        <div class="mc-panel" style="margin: auto; max-width: 400px; width: 90%;">
+            <div class="settings-row">
+                <span>Звуки</span>
+                <button class="mc-btn" id="btn-set-snd" onclick="Game.toggleSetting('sound')">УВІМК</button>
+            </div>
+            <div class="settings-row">
+                <span>Вібрація</span>
+                <button class="mc-btn" id="btn-set-vib" onclick="Game.toggleSetting('vibro')">УВІМК</button>
+            </div>
+            <div class="settings-row" style="margin-top: 40px; border-color: red;">
+                <span style="color: #ffaaaa;">Скинути прогрес</span>
+                <button class="mc-btn red" onclick="Game.resetData()">СБРОС</button>
+            </div>
+        </div>
+        <div style="margin-top: auto; padding-bottom: 60px;">
+            <button class="mc-btn" onclick="UI.goBack()" style="width: 100%;">НАЗАД</button>
+        </div>
+    </div>
+
+    <!-- Контейнер для візуальних ефектів -->
+    <div id="particles-container"></div>
+    <div id="screen-flash" class="screen-flash"></div>
+</div>
+
+<script>
+/* =========================================
+   БАЗОВІ ДАНІ ТА СИСТЕМИ
+========================================= */
+
+// Предмети магазину
+const ItemsData = [
+    { id: 'sw1', name: 'Дерев\'яний меч', icon: '🗡️', price: 50, rarity: 'common', desc: 'Простий меч.' },
+    { id: 'sw2', name: 'Кам\'яний меч', icon: '🗡️', price: 150, rarity: 'common', desc: 'Трохи краще.' },
+    { id: 'sw3', name: 'Залізний меч', icon: '⚔️', price: 500, rarity: 'rare', desc: 'Гострий і міцний.' },
+    { id: 'sw4', name: 'Алмазний меч', icon: '⚔️', price: 1500, rarity: 'epic', desc: 'Блакитне сяйво.' },
+    { id: 'sw5', name: 'Меч Героя', icon: '🗡️', price: 5000, rarity: 'legendary', desc: 'Легендарна зброя.' },
+    
+    { id: 'ax1', name: 'Дерев\'яна сокира', icon: '🪓', price: 50, rarity: 'common', desc: 'Рубати дрова.' },
+    { id: 'ax2', name: 'Кам\'яна сокира', icon: '🪓', price: 150, rarity: 'common', desc: 'Важка.' },
+    { id: 'ax3', name: 'Залізна сокира', icon: '🪓', price: 500, rarity: 'rare', desc: 'Блискуча.' },
+    { id: 'ax4', name: 'Золота сокира', icon: '🪓', price: 1000, rarity: 'epic', desc: 'Дуже швидка.' },
+    
+    { id: 'pk1', name: 'Дерев\'яне кайло', icon: '⛏️', price: 60, rarity: 'common', desc: 'Копати камінь.' },
+    { id: 'pk2', name: 'Залізне кайло', icon: '⛏️', price: 600, rarity: 'rare', desc: 'Копати руду.' },
+    { id: 'pk3', name: 'Алмазне кайло', icon: '⛏️', price: 2000, rarity: 'epic', desc: 'Копати все!' },
+    
+    { id: 'sh1', name: 'Дерев\'яний щит', icon: '🛡️', price: 100, rarity: 'common', desc: 'Базовий захист.' },
+    { id: 'sh2', name: 'Залізний щит', icon: '🛡️', price: 800, rarity: 'rare', desc: 'Міцний захист.' },
+    { id: 'sh3', name: 'Магічний щит', icon: '🛡️', price: 3000, rarity: 'epic', desc: 'Світиться.' },
+    
+    { id: 'hm1', name: 'Шолом шахтаря', icon: '⛑️', price: 200, rarity: 'common', desc: 'Захищає голову.' },
+    { id: 'hm2', name: 'Залізний шолом', icon: '🪖', price: 700, rarity: 'rare', desc: 'Лицарський.' },
+    { id: 'hm3', name: 'Корона', icon: '👑', price: 10000, rarity: 'legendary', desc: 'Для королів.' },
+    
+    { id: 'gm1', name: 'Смарагд', icon: '❇️', price: 300, rarity: 'rare', desc: 'Зелений камінь.' },
+    { id: 'gm2', name: 'Рубін', icon: '♦️', price: 1200, rarity: 'epic', desc: 'Червоний камінь.' },
+    { id: 'gm3', name: 'Алмаз', icon: '💎', price: 2500, rarity: 'epic', desc: 'Найцінніший.' },
+    
+    { id: 'ar1', name: 'Чарівна паличка', icon: '🪄', price: 4000, rarity: 'epic', desc: 'Магія!' },
+    { id: 'ar2', name: 'Лук', icon: '🏹', price: 600, rarity: 'rare', desc: 'Дальній бій.' },
+    { id: 'ar3', name: 'Зілля здоров\'я', icon: '🧪', price: 150, rarity: 'common', desc: 'Червоне зілля.' },
+    { id: 'ar4', name: 'Зілля магії', icon: '🧪', price: 800, rarity: 'rare', desc: 'Синє зілля.' },
+    { id: 'ar5', name: 'Компас', icon: '🧭', price: 250, rarity: 'common', desc: 'Показує шлях.' },
+    { id: 'ar6', name: 'Карта скарбів', icon: '🗺️', price: 1500, rarity: 'epic', desc: 'Де скарб?' },
+    { id: 'ar7', name: 'Ключ', icon: '🗝️', price: 500, rarity: 'rare', desc: 'Відкриває все.' },
+    { id: 'ar8', name: 'Кристал', icon: '🔮', price: 8000, rarity: 'legendary', desc: 'Бачить майбутнє.' },
+    { id: 'ar9', name: 'Амулет', icon: '🧿', price: 3500, rarity: 'epic', desc: 'Відганяє зло.' }
+];
+
+// Словник для англійської та емоджі
+const WordsData = [
+    // Numbers
+    { en: 'One', ua: 'Один', emoji: '1️⃣', cat: 'num' }, { en: 'Two', ua: 'Два', emoji: '2️⃣', cat: 'num' },
+    { en: 'Three', ua: 'Три', emoji: '3️⃣', cat: 'num' }, { en: 'Four', ua: 'Чотири', emoji: '4️⃣', cat: 'num' },
+    { en: 'Five', ua: 'П\'ять', emoji: '5️⃣', cat: 'num' }, { en: 'Ten', ua: 'Десять', emoji: '🔟', cat: 'num' },
+    // Colors
+    { en: 'Red', ua: 'Червоний', emoji: '🔴', cat: 'col' }, { en: 'Blue', ua: 'Синій', emoji: '🔵', cat: 'col' },
+    { en: 'Green', ua: 'Зелений', emoji: '🟢', cat: 'col' }, { en: 'Yellow', ua: 'Жовтий', emoji: '🟡', cat: 'col' },
+    { en: 'Black', ua: 'Чорний', emoji: '⚫', cat: 'col' }, { en: 'White', ua: 'Білий', emoji: '⚪', cat: 'col' },
+    // Food
+    { en: 'Apple', ua: 'Яблуко', emoji: '🍎', cat: 'food' }, { en: 'Banana', ua: 'Банан', emoji: '🍌', cat: 'food' },
+    { en: 'Bread', ua: 'Хліб', emoji: '🍞', cat: 'food' }, { en: 'Cheese', ua: 'Сир', emoji: '🧀', cat: 'food' },
+    { en: 'Meat', ua: 'М\'ясо', emoji: '🥩', cat: 'food' }, { en: 'Water', ua: 'Вода', emoji: '💧', cat: 'food' },
+    { en: 'Pizza', ua: 'Піца', emoji: '🍕', cat: 'food' }, { en: 'Cake', ua: 'Торт', emoji: '🎂', cat: 'food' },
+    // Animals
+    { en: 'Cat', ua: 'Кіт', emoji: '🐱', cat: 'anim' }, { en: 'Dog', ua: 'Собака', emoji: '🐶', cat: 'anim' },
+    { en: 'Bird', ua: 'Птах', emoji: '🐦', cat: 'anim' }, { en: 'Fish', ua: 'Риба', emoji: '🐟', cat: 'anim' },
+    { en: 'Horse', ua: 'Кінь', emoji: '🐴', cat: 'anim' }, { en: 'Cow', ua: 'Корова', emoji: '🐮', cat: 'anim' },
+    { en: 'Pig', ua: 'Свиня', emoji: '🐷', cat: 'anim' }, { en: 'Mouse', ua: 'Миша', emoji: '🐭', cat: 'anim' },
+    // School
+    { en: 'Book', ua: 'Книга', emoji: '📚', cat: 'sch' }, { en: 'Pen', ua: 'Ручка', emoji: '🖊️', cat: 'sch' },
+    { en: 'Pencil', ua: 'Олівець', emoji: '✏️', cat: 'sch' }, { en: 'Bag', ua: 'Рюкзак', emoji: '🎒', cat: 'sch' },
+    // Home
+    { en: 'House', ua: 'Дім', emoji: '🏠', cat: 'home' }, { en: 'Bed', ua: 'Ліжко', emoji: '🛏️', cat: 'home' },
+    { en: 'Door', ua: 'Двері', emoji: '🚪', cat: 'home' }, { en: 'Window', ua: 'Вікно', emoji: '🪟', cat: 'home' }
+];
+
+// Стан гри
+let Player = {
+    charId: 1, // 1 - Стів, 2 - Алекс
+    coins: 0,
+    xp: 0,
+    level: 1,
+    inventory: [], // IDs
+    equipped: null, // ID
+    stats: { ans: 0, corr: 0, purchases: 0, maxCombo: 0, totalCoins: 0 },
+    settings: { sound: true, vibro: true }
+};
+
+// Зображення
+const ImgURLs = {
+    bg: 'https://i.ibb.co/sdFNv0Zq/020202.jpg',
+    char1: 'https://i.ibb.co/TBv7gd47/010203.png',
+    char2: 'https://i.ibb.co/GfCpM8Q6/0202020202.png',
+    npc1: 'https://i.ibb.co/VcYSqNW3/b1-1.png',
+    npc2: 'https://i.ibb.co/8D87X4FB/b2-1.png',
+    h1: 'https://i.ibb.co/sdVb13Gd/h1-1.png',
+    h2: 'https://i.ibb.co/tTgyybLH/h3-1.png',
+    h3: 'https://i.ibb.co/4wT00Tpb/h4-1.png',
+    h4: 'https://i.ibb.co/qY9mT1Mb/h2-1.png'
+};
+const Images = {};
+
+/* =========================================
+   АУДІО ТА ЕФЕКТИ
+========================================= */
+const AudioSys = {
+    ctx: null,
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if(AudioContext) this.ctx = new AudioContext();
+        }
+    },
+    playTone(freq, type, duration, vol = 0.1) {
+        if (!Player.settings.sound || !this.ctx) return;
+        try {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+            
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        } catch(e) {}
+    },
+    click() { this.playTone(400, 'square', 0.1, 0.05); },
+    correct() { 
+        this.playTone(600, 'sine', 0.1, 0.1); 
+        setTimeout(()=>this.playTone(800, 'sine', 0.2, 0.1), 100);
+    },
+    wrong() { this.playTone(200, 'sawtooth', 0.3, 0.1); },
+    buy() { 
+        this.playTone(800, 'square', 0.1, 0.1);
+        setTimeout(()=>this.playTone(1200, 'square', 0.2, 0.1), 100);
+    },
+    levelUp() {
+        [400, 500, 600, 800].forEach((f, i) => setTimeout(() => this.playTone(f, 'square', 0.2, 0.1), i * 150));
+    }
+};
+
+function vibrate(ms) {
+    if (navigator.vibrate && Player.settings.vibro) navigator.vibrate(ms);
+}
+
+function spawnParticles(x, y, text, color) {
+    const container = document.getElementById('particles-container');
+    const el = document.createElement('div');
+    el.className = 'particle';
+    el.innerText = text;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.color = color;
+    container.appendChild(el);
+    setTimeout(() => { if(el.parentNode) el.parentNode.removeChild(el); }, 1000);
+}
+
+function flashScreen(color) {
+    const f = document.getElementById('screen-flash');
+    f.style.backgroundColor = color;
+    f.style.opacity = '0.5';
+    setTimeout(() => f.style.opacity = '0', 50);
+}
+
+/* =========================================
+   UI ТА ЗБЕРЕЖЕННЯ
+========================================= */
+const UI = {
+    history: [],
+    showScreen(id) {
+        AudioSys.init(); // Ініт аудіо по кліку
+        AudioSys.click();
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        
+        if(id === 'screen-map') {
+            document.getElementById('top-ui').style.display = 'flex';
+            Engine.start();
+        } else {
+            document.getElementById('top-ui').style.display = 'none';
+            Engine.stop();
+        }
+
+        if(id !== 'screen-loading' && id !== 'screen-pregame' && id !== 'screen-results' && id !== 'screen-minigame') {
+            if(this.history[this.history.length-1] !== id) {
+                this.history.push(id);
+            }
+        }
+
+        this.updateTopUI();
+        if(id === 'screen-shop') this.renderShop();
+        if(id === 'screen-backpack') this.renderBackpack();
+        if(id === 'screen-stats') this.renderStats();
+        if(id === 'screen-settings') this.renderSettings();
+    },
+    goBack() {
+        this.history.pop(); // поточний
+        const prev = this.history.pop();
+        if(prev) this.showScreen(prev);
+        else this.showScreen('screen-menu');
+    },
+    updateTopUI() {
+        document.getElementById('ui-avatar').src = Player.charId === 1 ? ImgURLs.char1 : ImgURLs.char2;
+        document.getElementById('ui-coins').innerText = Player.coins;
+        document.getElementById('ui-level').innerText = Player.level;
+        
+        let reqXp = Player.level * 100;
+        let percent = (Player.xp / reqXp) * 100;
+        document.getElementById('ui-xp-fill').style.width = Math.min(percent, 100) + '%';
+
+        let equipIcon = '';
+        if (Player.equipped) {
+            let item = ItemsData.find(i => i.id === Player.equipped);
+            if(item) equipIcon = item.icon;
+        }
+        document.getElementById('ui-equipped').innerText = equipIcon;
+    },
+    renderShop() {
+        document.getElementById('shop-coins').innerText = Player.coins;
+        const grid = document.getElementById('shop-grid');
+        grid.innerHTML = '';
+        ItemsData.forEach(item => {
+            const isOwned = Player.inventory.includes(item.id);
+            const btnClass = isOwned ? 'mc-btn disabled' : (Player.coins >= item.price ? 'mc-btn green' : 'mc-btn');
+            grid.innerHTML += `
+                <div class="item-card">
+                    <div class="item-rarity r-${item.rarity}">${this.translateRarity(item.rarity)}</div>
+                    <div class="item-icon">${item.icon}</div>
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-price">${isOwned ? 'КУПЛЕНО' : item.price + ' 💰'}</div>
+                    <button class="${btnClass}" style="width:100%; padding: 5px; font-size:10px;" 
+                            ${isOwned ? 'disabled' : ''} onclick="Game.buyItem('${item.id}')">
+                        ${isOwned ? 'Твоє' : 'Купити'}
+                    </button>
+                </div>
+            `;
+        });
+    },
+    renderBackpack() {
+        const grid = document.getElementById('backpack-grid');
+        grid.innerHTML = '';
+        if(Player.inventory.length === 0) {
+            grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center;">Рюкзак порожній. Завітай до магазину!</p>';
+            return;
+        }
+        Player.inventory.forEach(id => {
+            const item = ItemsData.find(i => i.id === id);
+            if(!item) return;
+            const isEquipped = Player.equipped === id;
+            grid.innerHTML += `
+                <div class="item-card" style="cursor:pointer; border-color: ${isEquipped ? 'var(--mc-grass)' : '#000'}; background: ${isEquipped ? 'var(--mc-stone-light)' : 'var(--mc-stone)'}" onclick="Game.equipItem('${id}')">
+                    <div class="item-rarity r-${item.rarity}">${this.translateRarity(item.rarity)}</div>
+                    <div class="item-icon">${item.icon}</div>
+                    <div class="item-name">${item.name}</div>
+                    <div style="font-size:10px; color: ${isEquipped ? 'var(--mc-grass)' : 'white'}">${isEquipped ? 'ЕКІПІРОВАНО' : 'Натисни'}</div>
+                </div>
+            `;
+        });
+    },
+    renderStats() {
+        document.getElementById('stat-lvl').innerText = Player.level;
+        document.getElementById('stat-xp').innerText = Player.xp;
+        document.getElementById('stat-nxp').innerText = Player.level * 100;
+        document.getElementById('stat-ans').innerText = Player.stats.ans;
+        document.getElementById('stat-corr').innerText = Player.stats.corr;
+        let acc = Player.stats.ans > 0 ? Math.round((Player.stats.corr / Player.stats.ans) * 100) : 0;
+        document.getElementById('stat-acc').innerText = acc + '%';
+        document.getElementById('stat-items').innerText = Player.inventory.length;
+    },
+    renderSettings() {
+        document.getElementById('btn-set-snd').innerText = Player.settings.sound ? 'УВІМК' : 'ВИМК';
+        document.getElementById('btn-set-snd').className = Player.settings.sound ? 'mc-btn green' : 'mc-btn red';
+        document.getElementById('btn-set-vib').innerText = Player.settings.vibro ? 'УВІМК' : 'ВИМК';
+        document.getElementById('btn-set-vib').className = Player.settings.vibro ? 'mc-btn green' : 'mc-btn red';
+    },
+    translateRarity(r) {
+        return { 'common': 'Звичайний', 'rare': 'Рідкісний', 'epic': 'Епічний', 'legendary': 'Легендарний' }[r];
+    }
+};
+
+const Game = {
+    loadData() {
+        let saved = localStorage.getItem('mc_edu_save');
+        if(saved) {
+            try { 
+                let p = JSON.parse(saved); 
+                Player = {...Player, ...p};
+                // Захист від відсутності нових полів у старих збереженнях
+                if(!Player.stats) Player.stats = { ans: 0, corr: 0, purchases: 0, maxCombo: 0, totalCoins: 0 };
+            } catch(e){}
+        }
+    },
+    saveData() {
+        localStorage.setItem('mc_edu_save', JSON.stringify(Player));
+    },
+    resetData() {
+        if(confirm('Ти впевнений, що хочеш видалити весь прогрес? Це неможливо скасувати!')) {
+            localStorage.removeItem('mc_edu_save');
+            location.reload();
+        }
+    },
+    selectChar(id) {
+        AudioSys.click();
+        Player.charId = id;
+        document.querySelectorAll('.char-card').forEach(c => c.classList.remove('selected'));
+        document.getElementById('char-'+id).classList.add('selected');
+        this.saveData();
+    },
+    startGame() {
+        this.loadData();
+        document.querySelectorAll('.char-card').forEach(c => c.classList.remove('selected'));
+        document.getElementById('char-'+Player.charId).classList.add('selected');
+        UI.showScreen('screen-map');
+    },
+    buyItem(id) {
+        AudioSys.click();
+        let item = ItemsData.find(i => i.id === id);
+        if(item && Player.coins >= item.price && !Player.inventory.includes(id)) {
+            Player.coins -= item.price;
+            Player.inventory.push(id);
+            Player.stats.purchases++;
+            
+            AudioSys.buy();
+            vibrate(100);
+            this.saveData();
+            UI.renderShop();
+            UI.updateTopUI();
+            alert(`Ти купив ${item.name}!`);
+        }
+    },
+    equipItem(id) {
+        AudioSys.click();
+        Player.equipped = (Player.equipped === id) ? null : id;
+        this.saveData();
+        UI.renderBackpack();
+        UI.updateTopUI();
+    },
+    toggleSetting(key) {
+        AudioSys.click();
+        Player.settings[key] = !Player.settings[key];
+        this.saveData();
+        UI.renderSettings();
+    },
+    addXP(amount) {
+        Player.xp += amount;
+        let req = Player.level * 100;
+        if(Player.xp >= req) {
+            Player.xp -= req;
+            Player.level++;
+            AudioSys.levelUp();
+            spawnParticles(window.innerWidth/2, window.innerHeight/2, 'РІВЕНЬ UP!', 'gold');
+        }
+    }
+};
+
+/* =========================================
+   КАНВАС МАПА ТА РУХ
+========================================= */
+const Engine = {
+    canvas: null, ctx: null, raf: null, isRunning: false,
+    width: 800, height: 600,
+    camX: 0, camY: 0,
+    keys: { up: false, down: false, left: false, right: false },
+    activeHouse: 0,
+    
+    entities: {
+        player: { x: 400, y: 300, w: 80, h: 80, speed: 4, frame: 0, dir: 1, bounce: 0 },
+        npcs: [
+            { id: 1, x: 200, y: 200, w: 80, h: 80, speed: 1.5, tx: 200, ty: 200, wait: 0, bounce: 0, msg: "", msgTime: 0 },
+            { id: 2, x: 600, y: 400, w: 80, h: 80, speed: 1.5, tx: 600, ty: 400, wait: 0, bounce: 0, msg: "", msgTime: 0 }
+        ],
+        houses: [
+            { id: 1, type: 'add', x: 150, y: 100, w: 200, h: 200, name: 'ДОДАВАННЯ' },
+            { id: 2, type: 'sub', x: 600, y: 150, w: 200, h: 200, name: 'ВІДНІМАННЯ' },
+            { id: 3, type: 'eng', x: 200, y: 450, w: 200, h: 200, name: 'АНГЛІЙСЬКА' },
+            { id: 4, type: 'emo', x: 550, y: 400, w: 200, h: 200, name: 'ЕМОДЖІ' }
+        ]
+    },
+
+    init() {
+        this.canvas = document.getElementById('map-canvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        this.setupControls();
+    },
+    resize() {
+        const cont = document.getElementById('game-container');
+        this.width = cont.clientWidth;
+        this.height = cont.clientHeight;
+        this.canvas.width = this.width;
+        this.canvas.height = this.height;
+    },
+    setupControls() {
+        const bindBtn = (id, key) => {
+            const el = document.getElementById(id);
+            const press = (e) => { e.preventDefault(); this.keys[key] = true; };
+            const release = (e) => { e.preventDefault(); this.keys[key] = false; };
+            el.addEventListener('touchstart', press, {passive: false});
+            el.addEventListener('touchend', release, {passive: false});
+            el.addEventListener('mousedown', press);
+            el.addEventListener('mouseup', release);
+            el.addEventListener('mouseleave', release);
+        };
+        bindBtn('btn-up', 'up'); bindBtn('btn-down', 'down');
+        bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
+
+        window.addEventListener('keydown', e => {
+            if(e.key==='ArrowUp' || e.key==='w') this.keys.up = true;
+            if(e.key==='ArrowDown' || e.key==='s') this.keys.down = true;
+            if(e.key==='ArrowLeft' || e.key==='a') this.keys.left = true;
+            if(e.key==='ArrowRight' || e.key==='d') this.keys.right = true;
+        });
+        window.addEventListener('keyup', e => {
+            if(e.key==='ArrowUp' || e.key==='w') this.keys.up = false;
+            if(e.key==='ArrowDown' || e.key==='s') this.keys.down = false;
+            if(e.key==='ArrowLeft' || e.key==='a') this.keys.left = false;
+            if(e.key==='ArrowRight' || e.key==='d') this.keys.right = false;
+        });
+    },
+    start() {
+        if(!this.isRunning) {
+            this.isRunning = true;
+            this.lastTime = performance.now();
+            this.loop();
+        }
+    },
+    stop() { this.isRunning = false; cancelAnimationFrame(this.raf); },
+    loop() {
+        if(!this.isRunning) return;
+        this.update();
+        this.draw();
+        this.raf = requestAnimationFrame(() => this.loop());
+    },
+    update() {
+        let p = this.entities.player;
+        let moving = false;
+        if(this.keys.up) { p.y -= p.speed; moving = true; }
+        if(this.keys.down) { p.y += p.speed; moving = true; }
+        if(this.keys.left) { p.x -= p.speed; p.dir = -1; moving = true; }
+        if(this.keys.right) { p.x += p.speed; p.dir = 1; moving = true; }
+
+        // Межі карти (припустимо мапа 1000x800)
+        p.x = Math.max(40, Math.min(960, p.x));
+        p.y = Math.max(100, Math.min(720, p.y));
+
+        if(moving) {
+            p.frame++;
+            p.bounce = Math.abs(Math.sin(p.frame * 0.2)) * 5;
+            if(p.frame % 15 === 0 && Player.settings.sound) AudioSys.playTone(150, 'noise', 0.05, 0.02); // Кроки
+        } else {
+            p.bounce = 0;
+        }
+
+        // Камера
+        this.camX = p.x - this.width / 2;
+        this.camY = p.y - this.height / 2;
+        this.camX = Math.max(0, Math.min(1000 - this.width, this.camX));
+        this.camY = Math.max(0, Math.min(800 - this.height, this.camY));
+
+        // NPC AI
+        this.entities.npcs.forEach(n => {
+            if(n.wait > 0) {
+                n.wait--;
+                n.bounce = 0;
+                // Випадкові фрази
+                if(n.wait === 50 && Math.random() < 0.3) {
+                    const msgs = ["Привіт!", "Гарна погода", "Вчись добре!", "Люблю математику", "Скільки буде 2+2?"];
+                    n.msg = msgs[Math.floor(Math.random()*msgs.length)];
+                    n.msgTime = 150;
+                }
+            } else {
+                let dx = n.tx - n.x;
+                let dy = n.ty - n.y;
+                let dist = Math.hypot(dx, dy);
+                if(dist < 5) {
+                    n.wait = 100 + Math.random() * 200;
+                    n.tx = Math.max(50, Math.min(950, n.x + (Math.random()-0.5)*300));
+                    n.ty = Math.max(100, Math.min(700, n.y + (Math.random()-0.5)*300));
+                } else {
+                    n.x += (dx/dist) * n.speed;
+                    n.y += (dy/dist) * n.speed;
+                    n.bounce = Math.abs(Math.sin(performance.now() * 0.01)) * 3;
+                }
+            }
+            if(n.msgTime > 0) n.msgTime--;
+        });
+
+        // Колізія з будинками
+        this.activeHouse = 0;
+        let btn = document.getElementById('interact-btn');
+        for(let h of this.entities.houses) {
+            let cx = h.x + h.w/2;
+            let cy = h.y + h.h/2;
+            if(Math.hypot(p.x - cx, p.y - cy) < 140) {
+                this.activeHouse = h.id;
+                break;
+            }
+        }
+        if(this.activeHouse > 0) {
+            btn.style.display = 'block';
+        } else {
+            btn.style.display = 'none';
+        }
+    },
+    draw() {
+        this.ctx.clearRect(0, 0, this.width, this.height);
+        this.ctx.save();
+        this.ctx.translate(-this.camX, -this.camY);
+
+        // Фон
+        if(Images.bg) {
+            this.ctx.drawImage(Images.bg, 0, 0, 1000, 800);
+        }
+
+        // Збираємо всі об'єкти для сортування по Y (псевдо 3D)
+        let renderList = [];
+        
+        this.entities.houses.forEach(h => {
+            renderList.push({y: h.y + h.h, type: 'house', obj: h});
+        });
+        
+        let pImg = Player.charId === 1 ? Images.char1 : Images.char2;
+        renderList.push({y: this.entities.player.y, type: 'player', obj: this.entities.player, img: pImg});
+        
+        this.entities.npcs.forEach(n => {
+            let nImg = n.id === 1 ? Images.npc1 : Images.npc2;
+            renderList.push({y: n.y, type: 'npc', obj: n, img: nImg});
+        });
+
+        renderList.sort((a,b) => a.y - b.y);
+
+        renderList.forEach(item => {
+            if(item.type === 'house') {
+                let h = item.obj;
+                let img = Images['h'+h.id];
+                if(img) {
+                    if(this.activeHouse === h.id) {
+                        this.ctx.shadowColor = "yellow";
+                        this.ctx.shadowBlur = 15;
+                    }
+                    this.ctx.drawImage(img, h.x, h.y, h.w, h.h);
+                    this.ctx.shadowBlur = 0;
+                    
+                    // Назва будинку
+                    this.ctx.fillStyle = "rgba(0,0,0,0.5)";
+                    this.ctx.fillRect(h.x, h.y - 25, h.w, 20);
+                    this.ctx.fillStyle = "white";
+                    this.ctx.font = "12px monospace";
+                    this.ctx.textAlign = "center";
+                    this.ctx.fillText(h.name, h.x + h.w/2, h.y - 10);
+                }
+            } else if(item.type === 'player' || item.type === 'npc') {
+                let e = item.obj;
+                if(item.img) {
+                    this.ctx.save();
+                    this.ctx.translate(e.x, e.y - e.bounce);
+                    if(e.dir === -1) this.ctx.scale(-1, 1);
+                    this.ctx.drawImage(item.img, -e.w/2, -e.h, e.w, e.h);
+                    this.ctx.restore();
+
+                    // Тінь
+                    this.ctx.fillStyle = "rgba(0,0,0,0.3)";
+                    this.ctx.beginPath();
+                    this.ctx.ellipse(e.x, e.y, e.w/2, e.h/4, 0, 0, Math.PI*2);
+                    this.ctx.fill();
+
+                    // Бульбашка NPC
+                    if(item.type === 'npc' && e.msgTime > 0) {
+                        this.ctx.fillStyle = "white";
+                        this.ctx.strokeStyle = "black";
+                        this.ctx.lineWidth = 2;
+                        this.ctx.beginPath();
+                        this.ctx.roundRect(e.x - 40, e.y - e.h - 35, 80, 20, 5);
+                        this.ctx.fill();
+                        this.ctx.stroke();
+                        this.ctx.fillStyle = "black";
+                        this.ctx.font = "10px sans-serif";
+                        this.ctx.textAlign = "center";
+                        this.ctx.fillText(e.msg, e.x, e.y - e.h - 22);
+                    }
+                }
+            }
+        });
+
+        this.ctx.restore();
+    },
+    interact() {
+        if(this.activeHouse > 0) {
+            AudioSys.click();
+            let h = this.entities.houses.find(x => x.id === this.activeHouse);
+            Minigame.setup(h);
+        }
+    }
+};
+
+/* =========================================
+   МІНІ-ІГРИ (НАВЧАННЯ)
+========================================= */
+const Minigame = {
+    house: null,
+    mode: 'none',
+    timeLimit: 0,
+    timeLeft: 0,
+    timerInt: null,
+    
+    score: 0,
+    combo: 0,
+    sessionCoins: 0,
+    sessionXP: 0,
+    sessionCorrect: 0,
+    
+    currAnswer: null, // Для математики
+    inputStr: '',
+
+    setup(houseObj) {
+        this.house = houseObj;
+        document.getElementById('pregame-title').innerText = houseObj.name;
+        UI.showScreen('screen-pregame');
+    },
+
+    start(modeStr) {
+        this.mode = modeStr;
+        this.score = 0;
+        this.combo = 0;
+        this.sessionCoins = 0;
+        this.sessionXP = 0;
+        this.sessionCorrect = 0;
+        this.updateStatsUI();
+
+        if(this.mode === 'none') {
+            this.timeLimit = 0;
+            document.getElementById('mg-timer-box').style.display = 'none';
+        } else {
+            this.timeLimit = this.mode === 'survival' ? 30 : parseInt(this.mode);
+            this.timeLeft = this.timeLimit;
+            document.getElementById('mg-timer-box').style.display = 'block';
+            this.updateTimerUI();
+            this.timerInt = setInterval(() => this.tick(), 1000);
+        }
+
+        UI.showScreen('screen-minigame');
+        this.nextQuestion();
+    },
+
+    tick() {
+        this.timeLeft--;
+        this.updateTimerUI();
+        if(this.timeLeft <= 0) {
+            this.end();
+        }
+    },
+
+    updateTimerUI() {
+        let p = (this.timeLeft / this.timeLimit) * 100;
+        let f = document.getElementById('mg-timer-fill');
+        f.style.width = p + '%';
+        f.style.backgroundColor = p > 50 ? '#00ff00' : (p > 20 ? 'orange' : 'red');
+    },
+
+    updateStatsUI() {
+        document.getElementById('mg-score').innerText = this.score;
+        document.getElementById('mg-combo').innerText = 'x' + Math.max(1, this.combo);
+    },
+
+    nextQuestion() {
+        this.inputStr = '';
+        const qBox = document.getElementById('mg-question');
+        const numUI = document.getElementById('mg-numpad-ui');
+        const chUI = document.getElementById('mg-choices-ui');
+
+        if(this.house.type === 'add' || this.house.type === 'sub') {
+            numUI.style.display = 'flex';
+            chUI.style.display = 'none';
+            document.getElementById('mg-answer-display').innerText = '?';
+
+            let a, b, c;
+            if(this.house.type === 'add') {
+                a = 2 + Math.floor(Math.random() * 19); // 2-20
+                b = 2 + Math.floor(Math.random() * 19);
+                this.currAnswer = a + b;
+                qBox.innerText = `${a} + ${b} = ?`;
+            } else {
+                // Віднімання: генеруємо додавання, щоб уникнути від'ємних і малих чисел
+                b = 2 + Math.floor(Math.random() * 19);
+                let res = 2 + Math.floor(Math.random() * 19);
+                a = res + b;
+                this.currAnswer = res;
+                qBox.innerText = `${a} - ${b} = ?`;
+            }
+        } 
+        else if(this.house.type === 'eng' || this.house.type === 'emo') {
+            numUI.style.display = 'none';
+            chUI.style.display = 'grid';
+            
+            // Вибираємо 4 випадкові слова
+            let shuffled = [...WordsData].sort(()=> 0.5 - Math.random());
+            let choices = shuffled.slice(0, 4);
+            let correctWord = choices[Math.floor(Math.random()*4)];
+            this.currAnswer = correctWord; // Об'єкт
+
+            if(this.house.type === 'eng') {
+                qBox.innerText = `Як перекласти: "${correctWord.ua}"?`;
+                choices.forEach((w, i) => {
+                    document.getElementById('btn-choice-'+i).innerText = w.en;
+                    document.getElementById('btn-choice-'+i).onclick = () => this.checkChoice(w);
+                });
+            } else {
+                qBox.innerHTML = `<span style="font-size: 50px;">${correctWord.emoji}</span>`;
+                choices.forEach((w, i) => {
+                    document.getElementById('btn-choice-'+i).innerText = w.en;
+                    document.getElementById('btn-choice-'+i).onclick = () => this.checkChoice(w);
+                });
+            }
+        }
+    },
+
+    inputNum(val) {
+        AudioSys.click();
+        if(val === 'del') {
+            this.inputStr = '';
+        } else {
+            if(this.inputStr.length < 3) this.inputStr += val;
+        }
+        document.getElementById('mg-answer-display').innerText = this.inputStr || '?';
+    },
+
+    checkNum() {
+        if(!this.inputStr) return;
+        this.processResult(parseInt(this.inputStr) === this.currAnswer);
+    },
+
+    checkChoice(wordObj) {
+        this.processResult(wordObj === this.currAnswer);
+    },
+
+    processResult(isCorrect) {
+        Player.stats.ans++;
+        if(isCorrect) {
+            AudioSys.correct();
+            flashScreen('rgba(0,255,0,0.3)');
+            spawnParticles(window.innerWidth/2, window.innerHeight/2, '+1', 'lime');
+            vibrate(50);
+            
+            this.combo++;
+            if(this.combo > Player.stats.maxCombo) Player.stats.maxCombo = this.combo;
+            Player.stats.corr++;
+            this.sessionCorrect++;
+
+            let pts = 10 * this.combo;
+            let cns = Math.ceil(this.combo / 2);
+            let xpv = 5 * this.combo;
+
+            this.score += pts;
+            this.sessionCoins += cns;
+            this.sessionXP += xpv;
+            Player.coins += cns;
+            Player.stats.totalCoins += cns;
+            Game.addXP(xpv);
+
+            if(this.mode === 'survival') {
+                this.timeLeft += 2; // Бонус час
+                if(this.timeLeft > 30) this.timeLeft = 30;
+                this.updateTimerUI();
+            }
+
+        } else {
+            AudioSys.wrong();
+            flashScreen('rgba(255,0,0,0.3)');
+            vibrate([50, 50, 50]);
+            this.combo = 0;
+            if(this.mode === 'survival') {
+                this.timeLeft -= 3; // Штраф
+                this.updateTimerUI();
+                if(this.timeLeft <= 0) { this.end(); return; }
+            }
+        }
+        
+        Game.saveData(); // Зберігаємо після кожної відповіді для безпеки
+        this.updateStatsUI();
+        this.nextQuestion();
+    },
+
+    quit() {
+        this.end(); // Теперь кнопка выхода срабатывает мгновенно
+    },
+
+    end() {
+        clearInterval(this.timerInt);
+        document.getElementById('res-correct').innerText = this.sessionCorrect;
+        document.getElementById('res-coins').innerText = this.sessionCoins;
+        document.getElementById('res-xp').innerText = this.sessionXP;
+        UI.showScreen('screen-results');
+    }
+};
+
+/* =========================================
+   ЗАПУСК
+========================================= */
+window.onload = () => {
+    Game.loadData();
+    
+    // Завантаження зображень
+    let loaded = 0;
+    let total = Object.keys(ImgURLs).length;
+    const bar = document.getElementById('load-bar');
+    
+    for(let key in ImgURLs) {
+        let img = new Image();
+        img.crossOrigin = "Anonymous";
+        img.onload = () => {
+            loaded++;
+            bar.style.width = (loaded/total)*100 + '%';
+            if(loaded === total) {
+                setTimeout(() => {
+                    Engine.init();
+                    // Якщо вже є ім'я/прогрес, йдемо в меню, інакше вибір
+                    if(Player.stats.ans > 0) UI.showScreen('screen-menu');
+                    else UI.showScreen('screen-char-select');
+                }, 500);
+            }
+        };
+        img.onerror = () => {
+            // Фолбек якщо картинка не завантажилась (наприклад офлайн)
+            loaded++;
+            if(loaded === total) UI.showScreen('screen-menu');
+        }
+        img.src = ImgURLs[key];
+        Images[key] = img;
+    }
+};
+
+</script>
+</body>
+</html>
